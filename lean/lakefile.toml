@@ -1,0 +1,20 @@
+name = "baxter_candidate"
+version = "0.1.0"
+defaultTargets = ["Baxter", "CheckAxioms", "AuditInstantiationsExtra", "CheckAuditAxioms"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "v4.36.0"
+
+[[lean_lib]]
+name = "Baxter"
+
+[[lean_lib]]
+name = "CheckAxioms"
+
+[[lean_lib]]
+name = "AuditInstantiationsExtra"
+
+[[lean_lib]]
+name = "CheckAuditAxioms"

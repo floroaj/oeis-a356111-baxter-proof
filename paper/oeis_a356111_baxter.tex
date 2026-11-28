@@ -1,0 +1,406 @@
+% Naturally labelled posets of width at most two and Baxter numbers:
+% a proof of Weiner's conjectured generating function for OEIS A356111.
+% Author: Florian Mayer. 28 November 2026.
+\documentclass[11pt,a4paper]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{alltt}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\usepackage[margin=2.6cm]{geometry}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\abs}[1]{\lvert #1\rvert}
+\newcommand{\cP}{\mathcal{P}}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\prc}{\prec}
+\urlstyle{tt}
+% \lean{...}: a Lean declaration or namespace name
+\DeclareUrlCommand\lean{\urlstyle{tt}}
+% \file{...}: a file or path name in the companion repository
+\DeclareUrlCommand\file{\urlstyle{tt}}
+\Urlmuskip=0mu plus 2mu
+\setlength{\emergencystretch}{3em}
+
+\title[Width-two posets and Baxter numbers]{Naturally labelled posets of width at most two\\ and Baxter numbers}
+
+\author{Florian Mayer}
+\hypersetup{pdfauthor={Florian Mayer}}
+\date{28 November 2026}
+
+\subjclass[2020]{Primary 05A15; Secondary 06A07, 05A19, 68V15}
+\keywords{Naturally labelled poset, width two, $(1+1+1)$-free, ordinal sum, Baxter permutation, non-intersecting lattice paths, generating function, OEIS A356111, Lean, Mathlib}
+
+\begin{document}
+
+\begin{abstract}
+Let $a(n)$ be the number of strict partial orders $\prec$ on $\{1,\dots,n\}$ such that $i\prec j$ implies $i<j$ and no three elements are pairwise incomparable. These are the naturally labelled $(1+1+1)$-free posets of OEIS~A356111. Let $B(x)=\sum_{m\ge0}B_mx^m$ be the generating function of the Baxter numbers (OEIS~A001181) with $B_0=1$. In October 2024 Michael D.~Weiner conjectured that the generating function $F(x)=\sum_{n\ge0}a(n)x^n$ is $2-2x/(B(x)-1+x)$. We prove this conjecture in the equivalent form
+\[
+  \bigl(B(x)-1+x\bigr)\bigl(2-F(x)\bigr)=2x .
+\]
+The proof has three steps. First, every such poset is the ordinal sum of its incomparability components, and each component admits exactly two ordered partitions into two chains. Second, the ordered two-chain partitions of size $n$ are in bijection with triples of weakly nested lattice paths. Third, a binomial determinant identifies the number of these triples with the Chung--Graham--Hoggatt--Kleiman formula for $B_{n+1}$. Eliminating the series of indecomposable posets gives the identity. As a by-product, the number of ordinally indecomposable posets of size $5$ is $55$. The theorem, its fraction-field form and the resulting integer recurrence are formalized in Lean~4 with Mathlib and kernel-checked. The formal statements contain no hypotheses beyond the definitions, and the proofs use only the three standard axioms.
+\end{abstract}
+
+\maketitle
+
+\noindent Companion code: \url{https://github.com/floroaj/oeis-a356111-baxter-proof}.\par\medskip
+
+\section{Introduction}\label{sec:intro}
+
+For $n\ge0$ let $[n]=\{1,\dots,n\}$, so $[0]=\varnothing$. An \emph{ordered poset} on $[n]$ is a strict partial order $\prec$ on the fixed label set $[n]$ that is \emph{naturally labelled}, $i\prec j\Rightarrow i<j$. It has \emph{width at most two} if among any three distinct labels at least one pair is comparable; in other words it contains no antichain $1+1+1$. Write $\cP_n$ for the set of these orders and
+\[
+  a(n)=\abs{\cP_n},\qquad F(x)=\sum_{n\ge0}a(n)\,x^n=1+x+2x^2+6x^3+23x^4+102x^5+497x^6+\cdots.
+\]
+We count relations on fixed labels, so two orders that differ by a relabelling are in general different objects. This is sequence A356111 of the OEIS~\cite{OEIS-A356111}. The record credits David Bevan for the sequence and gives the six orders on $[3]$ as an example.
+
+Let $B_m$ be the number of Baxter permutations of length $m$~\cite{Baxter,CGHK}, with $B_0=1$, so $(B_m)_{m\ge0}=1,1,2,6,22,92,422,2074,\dots$ (OEIS A001181~\cite{OEIS-A001181}), and let $B(x)=\sum_{m\ge0}B_mx^m$. For $m\ge1$ we use the formula of Chung, Graham, Hoggatt and Kleiman~\cite{CGHK},
+\begin{equation}\label{eq:cghk}
+  B_{n+1}=\sum_{k=0}^{n}\frac{\binom{n+2}{k}\binom{n+2}{k+1}\binom{n+2}{k+2}}{\binom{n+2}{1}\binom{n+2}{2}}\qquad(n\ge0),
+\end{equation}
+which we take as the definition of $B_m$ for $m\ge1$.
+
+\begin{conjecture}[Weiner, 4 October 2024~\cite{OEIS-A356111}]\label{conj:weiner}
+$F(x)=2-\dfrac{2x}{B(x)-1+x}$.
+\end{conjecture}
+
+The OEIS record of A356111 still lists this formula as conjectured. On 27 and 28 November 2026 it was at revision~19 of 5 October 2024. We prove it.
+
+\begin{theorem}\label{thm:main}
+In $\Q[[x]]$,
+\begin{equation}\label{eq:main}
+  \bigl(B(x)-1+x\bigr)\bigl(2-F(x)\bigr)=2x .
+\end{equation}
+Equivalently, in the field of fractions of $\Q[[x]]$, $F=2-2x/(B-1+x)$.
+\end{theorem}
+
+The two forms are equivalent because $B-1+x=x(S+1)$ with $S=(B-1)/x$ and $S(0)+1=2$ (Section~\ref{sec:proof}). So the denominator is nonzero but has zero constant term. The quotient $2x/(B-1+x)=2/(S+1)$ is a power series once a factor of $x$ is cancelled.
+
+Comparing coefficients in~\eqref{eq:main} gives a recurrence that determines $a(n)$ from the Baxter numbers. Put $s_n=B_{n+1}$. Then $a(0)=1$ and
+\begin{equation}\label{eq:rec}
+  2\,a(n)+\sum_{j=1}^{n-1}s_j\,a(n-j)=s_n\qquad(n\ge1).
+\end{equation}
+
+\subsection*{Strategy}
+Every ordered poset of width at most two is an ordered list of its connected incomparability components. Each nonempty component has exactly two ordered colourings with two chains. So the uncoloured and the coloured list series are $(1-I)^{-1}$ and $(1-2I)^{-1}$, where $I$ counts ordinally indecomposable posets (Sections~\ref{sec:ordinal} and~\ref{sec:chains}). An ordered two-chain partition is encoded by three weakly nested lattice paths. The middle path is the word of chain memberships, and the two outer paths bound the regions of cross-chain comparisons (Section~\ref{sec:paths}). After a translation the paths become non-intersecting. A $3\times3$ binomial determinant then gives exactly the summand of~\eqref{eq:cghk} (Section~\ref{sec:det}). Eliminating $I$ proves~\eqref{eq:main} (Section~\ref{sec:proof}).
+
+The Baxter ingredients are classical: formula~\eqref{eq:cghk} is due to Chung, Graham, Hoggatt and Kleiman~\cite{CGHK}, and the interpretation of Baxter numbers by triples of non-intersecting lattice paths appears in the work of Dulucq and Guibert~\cite{DG}; OEIS A001181 also records this three-walker interpretation~\cite{OEIS-A001181}. What is new is the passage from width-two posets to such triples.
+
+\subsection*{Formal verification}
+Theorem~\ref{thm:main}, its fraction-field form and the recurrence~\eqref{eq:rec} are formalized in Lean~4.36.0 with Mathlib as \lean{Baxter.weiner}, \lean{Baxter.weiner_quotient} and \lean{Baxter.recurrence}. In these statements $a(n)$ is literally the cardinality of the finite type of naturally labelled width-at-most-two orders on $\mathrm{Fin}\,n$, and $B_m$ is literally~\eqref{eq:cghk}, computed with exact natural-number division. The statements carry no further hypotheses. Section~\ref{sec:lean} describes the formalization and the places where its proof route differs from the text.
+
+\subsection*{Organization}
+Section~\ref{sec:ordinal} proves the ordinal factorization and Section~\ref{sec:chains} counts two-chain partitions. Section~\ref{sec:paths} constructs the path bijection, Section~\ref{sec:det} evaluates the determinant, and Section~\ref{sec:proof} completes the proof. Sections~\ref{sec:lean} and~\ref{sec:computation} describe the formal and computational verification, and Section~\ref{sec:prior} discusses prior work.
+
+\section{Ordinal factorization}\label{sec:ordinal}
+
+Fix $P=([n],\prec)\in\cP_n$. Call $m$ with $0<m<n$ a \emph{cut} of $P$ if $i\prec j$ for all $i\le m<j$. Call $P$ \emph{(ordinally) indecomposable} if $n\ge1$ and $P$ has no cut. Let $i_n$ be the number of indecomposable posets in $\cP_n$, so $i_0=0$, and put $I(x)=\sum_{n\ge1}i_nx^n$.
+
+In an ordinal sum every element of an earlier summand lies below every element of a later one. Natural labelling therefore forces the first summand to occupy an initial interval of labels, the second summand the following interval, and so on.
+
+\begin{lemma}[Ordinal factorization]\label{lem:ordinal}
+Every $P\in\cP_n$ is, in a unique way, the ordinal sum of an ordered list of nonempty indecomposable posets on consecutive intervals of labels. Conversely, every such list defines an element of $\cP_n$. Consequently
+\begin{equation}\label{eq:FI}
+  F=\sum_{r\ge0}I^r=(1-I)^{-1}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Cut $P$ at all of its cuts. Keep the induced order on each of the resulting intervals and translate its labels to start at $1$. Two elements in distinct intervals are comparable in the required direction, by a cut between them. A cut internal to one of the intervals would also be a cut of $P$, because the comparisons with the other intervals are already forced. So each interval is indecomposable. Every decomposition into indecomposables must use precisely these cuts, since omitting one would give its containing factor an internal cut.
+
+Conversely, concatenating an ordered list of nonempty indecomposables, with every element of an earlier block below every element of a later one, defines a strict and naturally labelled order with the indicated cuts. Any antichain lies inside a single block, so the width bound is inherited. For $n=0$ the empty list gives the unique empty order. Summing over lists gives~\eqref{eq:FI}. Each coefficient is a finite sum because $I$ has no constant term.
+\end{proof}
+
+From~\eqref{eq:FI}, $a(n)=\sum_{m=1}^{n}i_m\,a(n-m)$ for $n\ge1$. With $a(0..5)=1,1,2,6,23,102$ and $i_1,\dots,i_4=1,1,3,12$ this gives
+\[
+  i_5=102-(23+6+3\cdot2+12)=55 .
+\]
+
+\section{Incomparability components and ordered two-chain partitions}\label{sec:chains}
+
+For $P\in\cP_n$ let $G_P$ be the \emph{incomparability graph} on $[n]$: two distinct labels are adjacent when neither precedes the other. An \emph{ordered two-chain partition} of size $n$ is a pair $(P,c)$ with $P\in\cP_n$ and $c\colon[n]\to\{A,B\}$ such that both colour classes are chains of $P$. Either class may be empty. Equivalently, $c$ is a proper colouring of $G_P$ with the two named colours $A$ and $B$. Write $\cT_n$ for the set of these pairs and $T(x)=\sum_{n\ge0}\abs{\cT_n}x^n$.
+
+\begin{lemma}\label{lem:components}
+Let $P\in\cP_n$.
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item The connected components of $G_P$ are intervals of labels, and they are exactly the factors of Lemma~\ref{lem:ordinal}.
+\item $G_P$ is bipartite.
+\item Every nonempty component of $G_P$ has exactly two proper colourings with colours $A,B$. Hence $P$ has $2^{r}$ ordered two-chain partitions, where $r$ is the number of its ordinal factors, and
+\begin{equation}\label{eq:TI}
+  T=\sum_{r\ge0}(2I)^r=(1-2I)^{-1}.
+\end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) Suppose $x<y<z$, where $x$ and $z$ belong to a component $C$ but $y$ does not. Every vertex of $C$ is comparable to $y$. The label $y$ separates $C$ into the vertices below $y$ and the vertices above $y$, and both parts are nonempty. By natural labelling a vertex $u<y$ of $C$ satisfies $u\prec y$, and a vertex $w>y$ satisfies $y\prec w$. By transitivity $u\prec w$ for all such $u,w$, so no edge of $G_P$ crosses the separation. This contradicts connectedness, so components are intervals. Elements of different components are comparable, hence ordered by their labels, so each boundary between consecutive components is a cut. An ordinal cut cannot split a connected component, because no edge of $G_P$ crosses a cut. So the components are exactly the ordinal factors.
+
+(b) A triangle in $G_P$ would be a forbidden antichain. Suppose $G_P$ has an odd cycle and take a shortest one. A chord would split it into two shorter cycles, one of them odd. So the cycle is chordless, and its length is at least five. Let $a,b,c,d$ be four consecutive vertices on it. Then the pairs $ac$, $ad$ and $bd$ are comparable. If $a\prc c$ and $d\prc b$, then $a\prc d$ would force $a\prc b$, and $d\prc a$ would force $d\prc c$; both contradict the edges $ab$ and $cd$. Hence $a\prc c$ implies $b\prc d$. Reversing all orders shows that the reverse orientation propagates in the same way. So around the cycle all two-step comparisons have the same orientation. Since the cycle has odd length, repeated two-step advances return to the starting vertex and give a strict comparison of that vertex with itself, which is impossible.
+
+(c) In a component choose a spanning tree, colour its root arbitrarily and alternate along tree edges. An edge between two vertices of the same colour, together with the tree path between them, would form an odd cycle, which (b) excludes. So the colouring is proper, and every choice away from the root is forced. This gives exactly two colourings per nonempty component, including isolated vertices. A colour class contains no edge of $G_P$, so it is a chain. Conversely, every colouring into two chains is a proper colouring, since two incomparable elements cannot lie on a common chain. The empty graph has exactly one colouring. Combining with Lemma~\ref{lem:ordinal} and~(a), each ordinal factor contributes a factor $2$, which gives~\eqref{eq:TI}.
+\end{proof}
+
+\section{Three nested lattice paths}\label{sec:paths}
+
+We use lattice paths with east steps $(1,0)$ and north steps $(0,1)$. A path from $(0,0)$ to $(k,h)$ is determined by the weakly increasing sequence $0\le H_1\le\dots\le H_k\le h$ of its heights immediately before its $k$ east steps; north steps are inserted as needed before each east step and after the last one. We order such paths coordinatewise in these heights. Equivalently, on every time diagonal $x+y=t$ the upper path has a weakly smaller horizontal coordinate. Indeed, the $p$th east step of a path finishes at time $p+H_p$, so raising heights delays the east steps. A triple $(U,M,L)$ of paths to $(k,h)$ is \emph{weakly nested} if $L\le M\le U$ in this order.
+
+Let $(P,c)\in\cT_n$ with colour classes $a_1<\dots<a_k$ (colour $A$) and $b_1<\dots<b_h$ (colour $B$), $h=n-k$. Within each chain the label order is the poset order. Define, for $1\le p\le k$,
+\begin{equation}\label{eq:MLU}
+  M_p=\#\{q:b_q<a_p\},\qquad L_p=\#\{q:b_q\prc a_p\},\qquad U_p=\#\{q:a_p\not\prc b_q\}.
+\end{equation}
+
+\begin{lemma}\label{lem:paths}
+The map $(P,c)\mapsto(U,M,L)$ is a bijection from the ordered two-chain partitions of size $n$ with $k$ elements of colour $A$ onto the weakly nested triples of paths from $(0,0)$ to $(k,n-k)$.
+\end{lemma}
+
+\begin{proof}
+Each set counted in~\eqref{eq:MLU} is an initial segment in $q$: for $M$ by label order, and for $L$ and $U$ by transitivity along the chain $b_1\prc\dots\prc b_h$. All three sequences are weakly increasing in $p$, by label order for $M$ and by transitivity along the chain of the $a_p$ for $L$ and $U$. Natural labelling gives $L_p\le M_p\le U_p$. So $U,M,L$ are paths with $L\le M\le U$. The path $M$ is exactly the word of chain memberships in label order. In column $p$ the cells $q>U_p$ encode $a_p\prc b_q$; they form a region closed to the left and upwards. The cells $q\le L_p$ encode $b_q\prc a_p$; they form a region closed to the right and downwards. These conventions also fix the cells touching the path boundary.
+
+Conversely, let $(U,M,L)$ be weakly nested. Label the steps of $M$ consecutively by $1,\dots,n$, assigning the east steps to the $A$-chain and the north steps to the $B$-chain. Put in all within-chain comparisons in increasing order, and prescribe exactly the two cross-chain regions above. The two regions are disjoint. The inequalities $q>U_p\ge M_p$ and $q\le L_p\le M_p$ guarantee that every comparison increases the natural label. No transitive closure needs to be added; Table~\ref{tab:trans} checks every chain pattern of $x\prc y\prc z$.
+
+\begin{table}[ht]
+\centering\small
+\caption{Transitivity of the reconstructed relation for $x\prc y\prc z$, by colour pattern. Indices $i<j$ refer to $a_i,a_j$ and $q<r$ to $b_q,b_r$.}\label{tab:trans}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Pattern & Reason for $x\prc z$\\
+\midrule
+$AAA$, $BBB$ & transitivity of the index order in each chain\\
+$AAB$ & $i<j$ and $q>U_j$ imply $q>U_i$\\
+$ABB$ & $q>U_i$ and $q<r$ imply $r>U_i$\\
+$BBA$ & $q<r$ and $r\le L_i$ imply $q\le L_i$\\
+$BAA$ & $q\le L_i$ and $i<j$ imply $q\le L_j$\\
+$ABA$, $BAB$ & both steps increase labels; the endpoints lie on one chain\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+These eight cases prove transitivity, and the cover by two chains proves the width bound. Reading the three heights back recovers each original height, including the extreme values $0$ and $h$. Starting from an ordered chain partition we recover every label and every comparison. So the two constructions are mutually inverse. If $k=0$ or $h=0$, all three paths coincide, and the only occupied chain, when nonempty, carries its forced total order. For $n=0$ there is one triple in the one-point rectangle.
+\end{proof}
+
+\section{The determinant and the Baxter numbers}\label{sec:det}
+
+\begin{lemma}\label{lem:det}
+For $0\le k\le n$ the number of weakly nested triples of paths from $(0,0)$ to $(k,n-k)$ is
+\begin{equation}\label{eq:det}
+  \det_{0\le i,j\le2}\binom{n}{k+j-i}
+  =\frac{\binom{n+2}{k}\binom{n+2}{k+1}\binom{n+2}{k+2}}{\binom{n+2}{1}\binom{n+2}{2}},
+\end{equation}
+with binomial coefficients $\binom{n}{d}=0$ for $d\notin[0,n]$.
+\end{lemma}
+
+\begin{proof}
+\emph{Non-intersecting paths.} Translate the upper, middle and lower paths by $(-1,1)$, $(0,0)$ and $(1,-1)$. Translation preserves the time $x+y$, and at each integer time the horizontal coordinates of the three translated paths are now strictly increasing. Conversely, vertex-disjoint paths from these three starts to the correspondingly translated endpoints must preserve this order. A difference of horizontal coordinates changes by at most one at any step, so it cannot change sign without a common vertex. Undoing the translations yields precisely weak nesting.
+
+\emph{Determinant.} Number starts and ends in this order. From start $i$ to end $j$ there are $\binom{n}{k+j-i}$ paths. Expand the determinant of this matrix. Each term counts path families weighted by the sign of their endpoint permutation. At the earliest time of an intersection take the lexicographically least pair of starting indices sharing a vertex and exchange their suffixes there. This preserves the choice of first intersection, is an involution and reverses the sign. In a disjoint family the endpoints are in starting order. The survivors therefore give the unsigned count; this is the Lindstr\"om--Gessel--Viennot argument~\cite{Lindstrom,GV}.
+
+\emph{Evaluation.} Number rows and columns $0,1,2$, write $t=k+j$ for column $j$, and put $d=(n+1)(n+2)$. After multiplying column $j$ by $d/\binom{n+2}{t}$, its three entries become
+\[
+  (n+2-t)(n+1-t),\qquad t(n+2-t),\qquad t(t-1).
+\]
+These follow by cancelling factorials when $0\le t-i\le n$. At excluded indices the corresponding polynomial vanishes, as one checks at $t\in\{0,1,n+1,n+2\}$. The normalized matrix is the product of the coefficient matrix of the three quadratics in the basis $(1,t,t^2)$ and the evaluation matrix at $t=k,k+1,k+2$. Their determinants are
+\[
+  \det\begin{pmatrix}d&-(2n+3)&1\\0&n+2&-1\\0&-1&1\end{pmatrix}=d(n+1)
+  \qquad\text{and}\qquad (k+1-k)(k+2-k)\bigl(k+2-(k+1)\bigr)=2 .
+\]
+Restoring the column factors gives
+\[
+  \det_{0\le i,j\le2}\binom{n}{k+j-i}=\frac{2d(n+1)}{d^{3}}\prod_{j=0}^{2}\binom{n+2}{k+j}
+  =\frac{2}{(n+1)(n+2)^2}\prod_{j=0}^{2}\binom{n+2}{k+j},
+\]
+which is~\eqref{eq:det} because $\binom{n+2}{1}\binom{n+2}{2}=(n+1)(n+2)^2/2$.
+\end{proof}
+
+Summing~\eqref{eq:det} over $k=0,\dots,n$ is exactly the right-hand side of~\eqref{eq:cghk}. With Lemma~\ref{lem:paths} we obtain
+\begin{equation}\label{eq:TB}
+  \abs{\cT_n}=B_{n+1}\qquad(n\ge0).
+\end{equation}
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+Put $S(x)=(B(x)-1)/x=\sum_{n\ge0}B_{n+1}x^n$. By~\eqref{eq:TB}, $T=S$. By~\eqref{eq:TI}, $S=(1-2I)^{-1}$, hence $I=(S-1)/(2S)$. Substituting in~\eqref{eq:FI},
+\[
+  F=\frac{1}{1-I}=\frac{2S}{S+1}=2-\frac{2}{S+1}.
+\]
+Here $S(0)=1$, so $S+1$ is a unit of $\Q[[x]]$, and $(S+1)(2-F)=2$. Since $B-1+x=x(S+1)$, multiplying by $x$ gives~\eqref{eq:main}. In the field of fractions $B-1+x\neq0$, and dividing gives Weiner's form. \qed
+
+\medskip
+The recurrence~\eqref{eq:rec} is the coefficient of $x^n$ in $(S+1)F=2S$. It determines every $a(n)$, and it uses only integer arithmetic. Table~\ref{tab:census} lists the first values. The columns $a(n)$, $i_n$ and $\abs{\cT_n}$ were also obtained by exhaustive enumeration (Section~\ref{sec:computation}).
+
+\begin{table}[ht]
+\centering\small
+\caption{Small values. Here $a(n)=\abs{\cP_n}$, $i_n$ counts indecomposables, and $\abs{\cT_n}=B_{n+1}$.}\label{tab:census}
+\begin{tabular}{@{}r*{9}{r}@{}}
+\toprule
+$n$ & $0$ & $1$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$\\
+\midrule
+$a(n)$ & $1$ & $1$ & $2$ & $6$ & $23$ & $102$ & $497$ & $2586$ & $14127$\\
+$i_n$ & $0$ & $1$ & $1$ & $3$ & $12$ & $55$ & $275$ & $1461$ & $8121$\\
+$\abs{\cT_n}=B_{n+1}$ & $1$ & $2$ & $6$ & $22$ & $92$ & $422$ & $2074$ & $10754$ & $58202$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{example}
+For $n=5$, \eqref{eq:rec} reads $2a(5)+s_1a(4)+s_2a(3)+s_3a(2)+s_4a(1)=s_5$, that is $2a(5)+2\cdot23+6\cdot6+22\cdot2+92\cdot1=422$. So $2a(5)=422-218=204$ and $a(5)=102$.
+\end{example}
+
+\section{Formalization in Lean}\label{sec:lean}
+
+The proof is formalized in Lean~4.36.0 with Mathlib~v4.36.0 (commit \texttt{fc4f59e5})~\cite{Lean4,Mathlib}. The library \lean{Baxter} has $13$ modules. A separate file, \file{AuditInstantiationsExtra.lean} (namespace \lean{Audit356111}), was written independently during the cross-provider audit and instantiates the definitions on concrete data.
+
+\subsection*{Definitions}
+Labels are \texttt{Fin n} $=\{0,\dots,n-1\}$, so the OEIS label $i$ corresponds to $i-1$. \lean{Baxter.Pair} \texttt{n} is the type of pairs $(a,b)$ in \texttt{Fin n} with $a<b$, and a \lean{Baxter.Table} is a finite set of such pairs. The relation \lean{Baxter.rel} \texttt{T a b} holds iff $a<b$ and $(a,b)\in T$; so it is irreflexive, asymmetric and naturally labelled by construction. \lean{Baxter.Valid} \texttt{T} is the conjunction of transitivity and the width condition
+\[
+  \forall\, a<b<c,\quad \texttt{rel T a b}\ \vee\ \texttt{rel T b c}\ \vee\ \texttt{rel T a c},
+\]
+which says that every sorted triple has a comparable pair, i.e.\ there is no $3$-element antichain. \lean{Baxter.OrderedPoset} \texttt{n} is the subtype of valid tables, so its elements are exactly the orders of $\cP_n$. The order is \lean{Baxter.Lt}. A table stores the full transitive order, not only cover relations. \lean{Baxter.Cut}, \lean{Baxter.OrdinalIndecomposable} and \lean{Baxter.OrdinalFactor} are the notions of Section~\ref{sec:ordinal}. The incomparability graph is \lean{Baxter.incompGraph}. An ordered two-chain partition, \lean{Baxter.TwoChainPart} \texttt{n}, is a dependent pair of an ordered poset and a colouring \texttt{Fin n}~$\to$~\texttt{Bool} that is proper for this graph (\lean{Baxter.Proper}).
+
+The Baxter numbers are \lean{Baxter.CGHK} \texttt{n k}, the summand of~\eqref{eq:cghk} computed with natural-number division, \lean{Baxter.B} with \texttt{B 0 = 1} and \texttt{B (n+1)} the sum of \texttt{CGHK n k} over $k<n+1$, and \lean{Baxter.S} \texttt{n = B (n+1)}. The division is exact: \lean{Baxter.triple_card} proves that each summand times the denominator equals the numerator, so no truncation occurs. Power series are built by \lean{Baxter.series} \texttt{f = PowerSeries.mk (fun n => (f n :}~$\Q$\texttt{))}. Thus \lean{Baxter.F_ps} has coefficients \texttt{Fintype.card (OrderedPoset n)}, and \lean{Baxter.B_ps} \texttt{= series B}; \lean{Baxter.I_ps} and \lean{Baxter.T_ps} count indecomposables and two-chain partitions.
+
+\subsection*{Main statements}
+In ASCII transcription:
+\begin{alltt}\small
+theorem Baxter.weiner :
+    (B_ps - 1 + PowerSeries.X) * (2 - F_ps) = 2 * PowerSeries.X
+
+theorem Baxter.weiner_quotient :
+    algebraMap (PowerSeries \(\mathbb{Q}\)) (FractionRing (PowerSeries \(\mathbb{Q}\))) F_ps =
+      2 - 2 * algebraMap \(\dots\) PowerSeries.X / algebraMap \(\dots\) (B_ps - 1 + PowerSeries.X)
+
+theorem Baxter.recurrence (n : \(\mathbb{N}\)) :
+    2 * Fintype.card (OrderedPoset (n+1)) +
+      (\(\sum\) i : Fin n, S (i.val+1) * Fintype.card (OrderedPoset (n-i.val))) = S (n+1)
+\end{alltt}
+(The two elided arguments of \texttt{algebraMap} in \lean{Baxter.weiner_quotient} are the same as in its first line.) None of the three theorems has a hypothesis, apart from the index \texttt{n} of the recurrence. The quotient form lives in \texttt{FractionRing (PowerSeries} $\Q$\texttt{)} because $B-1+x$ has zero constant term. There \lean{Baxter.quotient_of_product} proves $B-1+x=X(S+1)\neq0$. The recurrence is~\eqref{eq:rec} with $j=i+1$. \lean{Baxter.predicted} computes $a(n)$ by the recurrence with a division by $2$, and \lean{Baxter.prediction_correct} proves that it agrees with the cardinality. So the exactness of that division is proved, not assumed.
+
+\subsection*{Where the formal proof route differs}
+The formal proof follows the structure of Sections~\ref{sec:ordinal}--\ref{sec:proof}, but several steps are proved differently.
+\begin{itemize}[leftmargin=2em]
+  \item \emph{Ordinal factorization.} Lean does not cut at all cuts. It splits off the first factor, at the least cut \lean{Baxter.firstCut} (with $n$ itself as a fallback), and proves \lean{Baxter.first_indec}. The equivalence \lean{Baxter.splitFirst} identifies $\cP_n$, $n>0$, with triples (size $m$, indecomposable of size $m$, element of $\cP_{n-m}$). This gives \lean{Baxter.ordinal_count} and, as series, \lean{Baxter.ordinal_series}: $(1-I)F=1$.
+  \item \emph{Two-colourability.} Lean does not use the odd-cycle argument of Lemma~\ref{lem:components}(b) as an input. \lean{Baxter.color_subset} proves by strong induction on vertex sets $s$ that $G_P$ restricted to $s$ has a proper colouring. Let $m$ be the least label in $s$. If $m$ has two neighbours $x<y$ in $s$, then $x\prc y$ (\lean{Baxter.neighbor_chain}) and every neighbour of $x$ in $s$ is also a neighbour of $y$. In that case delete $x$ and give it the colour of $y$. Otherwise delete $m$ and give it the colour opposite to its neighbour, if any. Then \lean{Baxter.coloringEquiv} and \lean{Baxter.coloring_card} count exactly $2^{\#\text{components}}$ colourings. Bipartiteness, \lean{Baxter.no_odd_closed_walk}, is derived afterwards as a consequence, as are \lean{Baxter.component_interval} and \lean{Baxter.indec_iff_connected}.
+  \item \emph{Components.} \lean{Baxter.indec_connected} shows that an indecomposable poset has a connected incomparability graph, via \lean{Baxter.span_reachable} (an edge spans the labels between its ends, by \lean{Baxter.interval_edge}). \lean{Baxter.indec_color_count} gives the two colourings, and \lean{Baxter.colJoin} the multiplicativity across a cut. Together they give \lean{Baxter.colored_count} and \lean{Baxter.partition_series}: $(1-2I)T=1$.
+  \item \emph{Cross-chain regions.} Instead of the eight cases of Table~\ref{tab:trans}, \lean{Baxter.ClosedRegions} states a properness condition together with one monotonicity clause for the table of cross-chain comparisons. \lean{Baxter.regionEquiv} proves the bijection, the same-colour case of transitivity following from label order.
+  \item \emph{Paths.} The passage to the heights~\eqref{eq:MLU} is the equivalence \lean{Baxter.columnEquiv} onto \lean{Baxter.ColumnTriple}, whose elements are pairs of monotone heights on either side of \lean{Baxter.middle}. They are converted into three binary step words with prefix dominance by \lean{Baxter.heightWord}, \lean{Baxter.times_dom} and \lean{Baxter.columnsWords}. The composite is \lean{Baxter.phi}.
+  \item \emph{Determinant.} Lean does not use the Lindstr\"om--Gessel--Viennot involution. The type \lean{Baxter.Walk3} counts triples of horizontal coordinates starting at $0,1,2$, with one of eight moves per step and strict order required at every positive time. \lean{Baxter.walk_card_det} proves that its cardinality equals the determinant \lean{Baxter.D} of binomial entries for all weakly ordered endpoints. It uses the common eight-term recurrence \lean{Baxter.det_step}, the vanishing \lean{Baxter.det_boundary} at coincident coordinates, and the value at time zero. \lean{Baxter.trace_card} identifies nested word triples with \lean{Baxter.Walk3}. The evaluation~\eqref{eq:det} is the same column normalization as in the text: \lean{Baxter.scaled_row}, \lean{Baxter.det_scaled} and \lean{Baxter.triple_card}.
+  \item \emph{Closure.} \lean{Baxter.partition_baxter} is~\eqref{eq:TB}. \lean{Baxter.uncolored_colored} proves $(T+1)(2-F)=2$ without division, by an explicit linear combination of $(1-I)F=1$ and $(1-2I)T=1$. With \lean{Baxter.baxter_shift}, $B=1+X\cdot S$, this yields \lean{Baxter.product_of_partition_card} and hence \lean{Baxter.weiner}.
+\end{itemize}
+
+\subsection*{Small values in the kernel}
+\lean{Baxter.small_posets} proves $a(0),\dots,a(4)=1,1,2,6,23$ by kernel \texttt{decide} directly from the definition, and \lean{Baxter.small_baxter} proves $B_1,\dots,B_4=1,2,6,22$. The audit file adds the following, again without \texttt{native\_decide}:
+\begin{itemize}[leftmargin=2em]
+  \item The six orders of the OEIS example at $n=3$ as explicit terms \lean{Audit356111.ex1}, \dots, \lean{Audit356111.ex6}, with covers transitively closed. The file proves spot checks of the order (\lean{Audit356111.ex_Lt_checks}), pairwise distinctness (\lean{Audit356111.ex_distinct}) and exhaustion of the $6$ elements of $\cP_3$ (\lean{Audit356111.ex_exhaust}). It also proves that exactly the first three are indecomposable (\lean{Audit356111.ex1_indec}, \lean{Audit356111.ex2_indec}, \lean{Audit356111.ex3_indec}, \lean{Audit356111.ex4_cut}, \lean{Audit356111.ex5_cut}, \lean{Audit356111.ex6_cut}).
+  \item $B_0,\dots,B_5=1,1,2,6,22,92$ and $S_0,\dots,S_5=1,2,6,22,92,422$ (\lean{Audit356111.audit_baxter_values}, \lean{Audit356111.audit_S_values}).
+  \item $a(0),\dots,a(4)$ restated (\lean{Audit356111.audit_f0_4}), and $a(5)=102$ (\lean{Audit356111.audit_f5}). The value $a(5)$ is obtained by instantiating the proved recurrence at $n=4$, not by enumeration in the kernel. It pins the OEIS offset at $n=5$; the enumeration of $a(5)$ from first principles is in the Python checks.
+\end{itemize}
+
+\subsection*{Principal declarations}
+Table~\ref{tab:lean} lists the principal declarations by module. Every Lean declaration name printed in this paper, including the axiom and Mathlib names quoted in typewriter font, was checked mechanically against the build with \texttt{\#check} (98 project declarations and 9 further names; the namespaces \lean{Baxter} and \lean{Audit356111} themselves are not declarations).
+
+\begin{table}[ht]
+\centering\small
+\caption{Principal Lean declarations of the library \texttt{Baxter}.}\label{tab:lean}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.24\textwidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Module & Declarations \\
+\midrule
+\texttt{Poset} & \lean{Baxter.OrderedPoset}, \lean{Baxter.Valid}, \lean{Baxter.Cut}, \lean{Baxter.incompGraph}, \lean{Baxter.TwoChainPart}, \lean{Baxter.chord_orientation} \\
+\texttt{Coloring} & \lean{Baxter.color_subset}, \lean{Baxter.has_coloring}, \lean{Baxter.coloringEquiv}, \lean{Baxter.coloring_card} \\
+\texttt{Ordinal} & \lean{Baxter.join}, \lean{Baxter.splitFirst}, \lean{Baxter.ordinal_count}, \lean{Baxter.indec_connected}, \lean{Baxter.indec_color_count} \\
+\texttt{ColoredSum} & \lean{Baxter.colJoin}, \lean{Baxter.colored_count} \\
+\texttt{Regions} & \lean{Baxter.ClosedRegions}, \lean{Baxter.regionEquiv} \\
+\texttt{Columns} & \lean{Baxter.isPath}, \lean{Baxter.ColumnTriple}, \lean{Baxter.columnEquiv} \\
+\texttt{Words} & \lean{Baxter.pref}, \lean{Baxter.Nested}, \lean{Baxter.NestedWords}, \lean{Baxter.heightWord}, \lean{Baxter.times_dom}, \lean{Baxter.columnsWords} \\
+\texttt{Paths} & \lean{Baxter.Walk3}, \lean{Baxter.BaxterTriple}, \lean{Baxter.entry}, \lean{Baxter.D}, \lean{Baxter.walk_card_det} \\
+\texttt{Determinant} & \lean{Baxter.scaled_row}, \lean{Baxter.det_scaled}, \lean{Baxter.triple_card} \\
+\texttt{AuditInstantiations} & \lean{Baxter.CGHK}, \lean{Baxter.B}, \lean{Baxter.S}, \lean{Baxter.small_posets}, \lean{Baxter.small_baxter} \\
+\texttt{Series} & \lean{Baxter.ordinal_series}, \lean{Baxter.partition_series}, \lean{Baxter.uncolored_colored}, \lean{Baxter.baxter_shift}, \lean{Baxter.path_total}, \lean{Baxter.quotient_of_product} \\
+\texttt{Transfer} & \lean{Baxter.Trace}, \lean{Baxter.traceSplit}, \lean{Baxter.trace_card}, \lean{Baxter.phi}, \lean{Baxter.partition_baxter}, \lean{Baxter.weiner}, \lean{Baxter.weiner_quotient} \\
+\texttt{Main} & \lean{Baxter.nat_convolution}, \lean{Baxter.recurrence}, \lean{Baxter.prediction_correct}, \lean{Baxter.small_predictions}, \lean{Baxter.no_odd_closed_walk}, \lean{Baxter.component_interval}, \lean{Baxter.indec_iff_connected} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection*{Verification}
+The following was checked on 28 November 2026 on an arm64 Mac with Lean~4.36.0 and Lake~5.0.0, from the package directory \file{lean/}. The repository workflow reproduces the build and verification checks.
+\begin{itemize}[leftmargin=2em]
+  \item \texttt{lake -{}-wfail build} builds the library, the audit file and the two axiom files in $6{,}511$ jobs. It exits with code $0$ and reports no warnings.
+  \item No Lean source contains \texttt{sorry}, \texttt{admit}, \texttt{unsafe}, \texttt{implemented\_by}, \texttt{extern} or an \texttt{axiom} declaration. The word \texttt{native\_decide} occurs only in two comments of the audit file, which state that it is not used. The only options set are \texttt{maxRecDepth} and \texttt{maxHeartbeats}.
+  \item \file{CheckAxioms.lean} prints \texttt{\#print axioms} for all $196$ named declarations of the library. Every reported axiom set is a subset of $\{\texttt{propext},\,\texttt{Classical.choice},\,\texttt{Quot.sound}\}$: $172$ declarations use all three, $5$ use \texttt{propext} and \texttt{Quot.sound}, $4$ use only \texttt{propext}, and $15$ use none. \file{CheckAuditAxioms.lean} does the same for the three main theorems and all $22$ declarations of the audit file. In particular \texttt{sorryAx} does not occur, and neither does any auxiliary axiom of the form \texttt{\dots.native\_decide.ax\_\dots}, which is how \texttt{native\_decide} shows up in \texttt{\#print axioms} in this Lean version (checked on a one-line control).
+  \item The kernel replay tool \texttt{leanchecker} was run sequentially, one process at a time, on each of the $13$ library modules, on the audit file, on both axiom files, and in \texttt{-{}-fresh} mode on the root module \lean{Baxter}. All $17$ runs exit with code $0$. As in the audit, plain \texttt{leanchecker Baxter} without \texttt{-{}-fresh} crashed on this machine with a segmentation fault (exit code $139$), a resource crash of the tool rather than a rejection by the kernel; the module-wise and \texttt{-{}-fresh} replays cover the same declarations. A nonexistent module name, used as a negative control, makes \texttt{leanchecker} fail.
+\end{itemize}
+
+\subsection*{Provenance}
+The Lean declarations, the axiom checks and the toolchain match the audited revision. Only the build configuration was extended, to add the audit file and a second axiom file as build targets. The library was written together with the proof and then audited by a cross-provider adversarial review. That review compared the definitions with the OEIS record, ruled out vacuity by the instantiations above, read the proof line by line and replayed the kernel checks. Its verdict was a pass with no mathematical or formalization defect. Its one finding concerned the reproduction instructions: plain \texttt{leanchecker Baxter} crashed with a segmentation fault on macOS, while \texttt{leanchecker -{}-fresh Baxter} and all module-wise replays passed. The repository instructions therefore use \texttt{-{}-fresh}.
+
+\section{Computational checks}\label{sec:computation}
+
+The repository contains two Python programs. They use only the standard library, work in exact integer and rational arithmetic, and were run with \texttt{python3 -I}.
+\begin{itemize}[leftmargin=2em]
+  \item \file{verify_a356111.py} is the original verifier. It generates $\cP_n$ by inserting a new greatest label and testing every possible set of predecessors for transitivity and for the antichain condition. For every order it computes the incomparability components, tests every cut and enumerates all two-colourings. This gives the census of Table~\ref{tab:census} for $n\le8$ and checks both convolutions~\eqref{eq:FI} and~\eqref{eq:TI}. For $n\le5$ it generates the target path triples separately and checks the bijection of Lemma~\ref{lem:paths} in both directions on all $545=1+2+6+22+92+422$ triples.
+  \item \file{independent_audit.py} was written from the OEIS definition alone during the audit and shares no code with the first. It enumerates all subsets of forward pairs for $n\le6$ and tests the definitions directly. It confirms $a(0..6)$, $i_0,\dots,i_6=0,1,1,3,12,55,275$ and $\abs{\cT_n}=B_{n+1}$ for $n\le6$, as well as the six example orders at $n=3$. It also checks the determinant identity~\eqref{eq:det} for $n\le8$ and $-2\le k\le n+2$.
+\end{itemize}
+Both programs also check~\eqref{eq:main} coefficientwise through $x^{25}$. For this they use the terms $a(0),\dots,a(24)$ of the OEIS b-file~\cite{OEIS-A356111} as recorded on the audit date. The value $a(25)$ is not needed, since $B-1+x$ has zero constant term. Both programs exit with code~$0$. These checks corroborate the theorem; its proof for all $n$ is the argument above and its Lean formalization.
+
+\section{Prior work and novelty}\label{sec:prior}
+
+The sequence and the conjecture are from the OEIS record~\cite{OEIS-A356111}. The Baxter-number ingredients are classical: formula~\eqref{eq:cghk}~\cite{CGHK}, the interpretation by triples of non-intersecting lattice paths~\cite{DG}, and the Lindstr\"om--Gessel--Viennot lemma~\cite{Lindstrom,GV}. They predate the conjecture. On 27 and 28 November 2026 we searched the OEIS records A356111 and A001181, arXiv (an exact all-fields search for ``A356111'' returned no results) and the indexed web, with queries combining A356111, Baxter numbers, width-two and $(1+1+1)$-free posets, and Weiner's name. The results include Sah's path model for linear extensions of a fixed width-two poset~\cite{Sah} and the unrelated class of ``Baxter posets'' of Meehan~\cite{Meehan}, which are counted by Baxter numbers but are different objects. We found no statement of Weiner's formula as a theorem and no bijection for the A356111 objects. Google Scholar could not be queried automatically. This is a dated, negative search with the usual limitations regarding unpublished work.
+
+\subsection*{Disclosure}
+This work was carried out with substantial assistance from AI systems working under the author's direction. According to the project record, a first AI system found the proof and wrote the Python verifier and the Lean formalization. A second AI system from a different provider ran an adversarial audit of the novelty search, the written proof and the Lean code. It also wrote the independent Python checker and the Lean audit file \file{AuditInstantiationsExtra.lean}. This manuscript is a post-audit exposition of the audited proof, drafted with the help of a third AI system; an independent pre-ship audit checked its mathematics, Lean fidelity and bibliography (verdict on file with the author). The machine-checked statements are those of Section~\ref{sec:lean}. The author directed the work and takes responsibility for its content.
+
+\begin{thebibliography}{99}
+
+\bibitem{Baxter}
+G.~Baxter, On fixed points of the composite of commuting functions, \emph{Proc. Amer. Math. Soc.} \textbf{15} (1964), 851--855.
+
+\bibitem{CGHK}
+F.~R.~K.~Chung, R.~L.~Graham, V.~E.~Hoggatt, Jr., and M.~Kleiman, The number of Baxter permutations, \emph{J. Combin. Theory Ser. A} \textbf{24} (1978), 382--394.
+
+\bibitem{DG}
+S.~Dulucq and O.~Guibert, Baxter permutations, \emph{Discrete Math.} \textbf{180} (1998), 143--156, \href{https://doi.org/10.1016/S0012-365X(97)00112-X}{doi:10.1016/S0012-365X(97)00112-X}.
+
+\bibitem{GV}
+I.~M.~Gessel and G.~Viennot, Binomial determinants, paths, and hook length formulae, \emph{Adv. Math.} \textbf{58} (1985), 300--321.
+
+\bibitem{Lean4}
+L.~de~Moura and S.~Ullrich, The Lean~4 theorem prover and programming language, in: \emph{Automated Deduction -- CADE~28}, Lecture Notes in Comput. Sci. \textbf{12699}, Springer, 2021, 625--635.
+
+\bibitem{Lindstrom}
+B.~Lindstr\"om, On the vector representations of induced matroids, \emph{Bull. London Math. Soc.} \textbf{5} (1973), 85--90.
+
+\bibitem{Mathlib}
+The mathlib Community, The Lean mathematical library, in: \emph{Proceedings of the 9th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP 2020)}, ACM, 2020, 367--381.
+
+\bibitem{Meehan}
+E.~Meehan, Baxter posets, \emph{Electron. J. Combin.} \textbf{26}(3) (2019), Paper~3.33.
+
+\bibitem{OEIS-A001181}
+OEIS Foundation Inc., Sequence A001181 (Baxter permutations), \emph{The On-Line Encyclopedia of Integer Sequences}, \url{https://oeis.org/A001181}, revision 366 (2 November 2026).
+
+\bibitem{OEIS-A356111}
+OEIS Foundation Inc., Sequence A356111, \emph{The On-Line Encyclopedia of Integer Sequences}, \url{https://oeis.org/A356111}, revision 19 (5 October 2024); b-file \url{https://oeis.org/A356111/b356111.txt}.
+
+\bibitem{Sah}
+A.~Sah, Improving the $\frac{1}{3}$--$\frac{2}{3}$ conjecture for width two posets, \emph{Combinatorica} \textbf{41} (2021), 99--126, \href{https://doi.org/10.1007/s00493-020-4091-3}{doi:10.1007/s00493-020-4091-3} (arXiv:1811.01500).
+
+\end{thebibliography}
+
+\end{document}
